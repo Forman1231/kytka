@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Kytice</title>
+<meta name="claude:search" content="Interaktivní 3D kytice z rudých a krémově bílých růží se zelenými listy a bílou stuhou s mašlí. Stonky vyrostou, pupeny rozkvetou a kamera se přiblíží. Lze ji otáčet a přibližovat. Podobá se ručně vázané květinářské kytici.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg1:#4a4a52;--bg2:#17171b;--fg:#f4eee8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg1:#4a4a52;--bg2:#17171b}}
+:root[data-theme="dark"]{--bg1:#4a4a52;--bg2:#17171b}
+html,body{height:100%;margin:0;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,var(--bg1),var(--bg2) 75%);color:var(--fg);font-family:system-ui,sans-serif}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+#rp{position:fixed;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:38px;height:38px;border-radius:50%;background:#ffffff1a;color:var(--fg);border:1px solid #ffffff33;font-size:18px;cursor:pointer}
+</style>
+</head>
+<body>
+<button id="rp" aria-label="Znovu">↻</button>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const R=Math.random,ease=x=>x*x*(3-2*x),cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const ren=new THREE.WebGLRenderer({antialias:true,alpha:true});ren.setPixelRatio(Math.min(devicePixelRatio,2));document.body.prepend(ren.domElement);ren.outputEncoding=THREE.sRGBEncoding;ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,0.05,100);
+sc.add(new THREE.HemisphereLight(0xdfe6ff,0x4a4a58,0.7));
+const k1=new THREE.DirectionalLight(0xfff1e2,2.1);k1.position.set(3,6,4);k1.castShadow=true;k1.shadow.mapSize.set(2048,2048);Object.assign(k1.shadow.camera,{left:-4.5,right:4.5,top:5,bottom:-5,near:1,far:20});k1.shadow.normalBias=0.02;k1.shadow.bias=-0.0004;k1.shadow.radius=3;sc.add(k1);
+const k2=new THREE.DirectionalLight(0xffd9c4,0.6);k2.position.set(-4,2,3);sc.add(k2);
+const k3=new THREE.DirectionalLight(0x9fb4ff,1.1);k3.position.set(-2,3,-5);sc.add(k3);
+// rose petal surface
+function pt(l,phi,open,s,t){
+ const b0=open?0.12+1.15*l:0.03+0.12*l,c=open?0.35+0.7*l:0.25,R0=0.05+0.1*l,Lp=0.32+0.6*l,a=b0+c*s;
+ let r=R0+Lp*(Math.cos(b0)-Math.cos(a))/c+0.1*Math.sin(Math.PI*s*0.9)*(0.4+0.6*l)*(open?0.3:1);
+ r*=1-(open?0:0.72)*s*s*s;r+=0.03*Math.sin(t*5+phi*2)*s*s*s*(open?1:0.3);
+ const y=0.12*(1-l)+Lp*(Math.sin(a)-Math.sin(b0))/c+0.05*Math.sin(t*6+phi*3)*s*s*s;
+ const sh=0.45+0.55*Math.pow(Math.sin(Math.PI*Math.min(1,0.2+0.8*s)),0.6),th=phi+t*(0.85+0.4*(1-l))*sh;
+ return[r*Math.cos(th),y,r*Math.sin(th)]}
+function roseGeo(red,seed){
+ const NP=34,S=10,T=12,P0=[],P1=[],C=[],X=[];
+ for(let k=0;k<NP;k++){const l=k/(NP-1),phi=k*2.39996+seed,base=P0.length/3;
+  for(let i=0;i<=S;i++)for(let j=0;j<=T;j++){const s=i/S,t=j/T*2-1;
+   P0.push(...pt(l,phi,0,s,t));P1.push(...pt(l,phi,1,s,t));
+   const sh=(0.4+0.6*Math.min(1,s*1.7))*(0.62+0.38*l),e=Math.abs(t)*s;
+   const c=red?[0.28+0.42*s-0.15*e,0.012,0.045+0.03*s]:[0.8+0.12*s,0.7+0.17*s,0.5+0.28*s];
+   C.push(...c.map(v=>Math.pow(Math.min(1,v*sh),2.2)))}
+  for(let i=0;i<S;i++)for(let j=0;j<T;j++){const a=base+i*(T+1)+j,b=a+1,c=a+T+1,d=c+1;X.push(a,c,b,b,c,d)}}
+ const g=new THREE.BufferGeometry();g.setIndex(X);g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
+ g.setAttribute('position',new THREE.Float32BufferAttribute(P0,3));g.computeVertexNormals();const n0=g.attributes.normal.array.slice();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(P1,3));g.computeVertexNormals();const n1=g.attributes.normal.array.slice();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(P0,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(n0,3));
+ g.morphAttributes.position=[new THREE.Float32BufferAttribute(P1.map((v,i)=>v-P0[i]),3)];
+ g.morphAttributes.normal=[new THREE.Float32BufferAttribute(n1.map((v,i)=>v-n0[i]),3)];g.morphTargetsRelative=true;return g}
+const roseMat=new THREE.MeshPhysicalMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:0.5,clearcoat:0.15,clearcoatRoughness:0.5,morphTargets:true,morphNormals:true});roseMat.sheen=new THREE.Color(0x553344);
+const geos={r:[roseGeo(1,0),roseGeo(1,1.7)],c:[roseGeo(0,0.8),roseGeo(0,2.5)]};
+// leaf
+function leafGeo(len,wid){const S=10,T=6,P=[],C=[],X=[];
+ for(let i=0;i<=S;i++)for(let j=0;j<=T;j++){const s=i/S,t=j/T*2-1,w=wid*Math.pow(Math.sin(Math.PI*Math.pow(s,0.85)),0.8);
+  P.push(s*len,Math.abs(t)*w*0.3-0.3*s*s*len+0.015*Math.sin(s*12)*Math.abs(t),t*w);
+  const v=0.55+0.45*Math.abs(t),b=0.5+0.5*s;C.push(...[0.07*v*b+0.03,0.26*v*b+0.05,0.09*v*b+0.03].map(x=>Math.pow(x*1.6,2.2)))}
+ for(let i=0;i<S;i++)for(let j=0;j<T;j++){const a=i*(T+1)+j;X.push(a,a+T+1,a+1,a+1,a+T+1,a+T+2)}
+ const g=new THREE.BufferGeometry();g.setIndex(X);g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.computeVertexNormals();return g}
+const leafG=leafGeo(0.9,0.27),leafMat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:0.5});
+const stemMat=new THREE.MeshStandardMaterial({color:0x2a5518,roughness:0.7}),calMat=new THREE.MeshStandardMaterial({color:0x2a5a18,roughness:0.7});
+const white=new THREE.MeshStandardMaterial({color:0xcfc9bf,roughness:0.35,side:THREE.DoubleSide});
+// arrangement: 11 roses on a dome (5 red, 6 cream), as in the photos
+const DR=1.15,BY=-1.95,defs=[];
+[[-0.52,0.76,'c',0.4,1],[-0.30,0.62,'r',0.39,1],[0.26,0.71,'c',0.4,1],[0.48,0.83,'r',0.31,1],[0.70,0.29,'r',0.4,1],[0.09,0.19,'c',0.47,1],[-0.57,0,'r',0.4,1],[-0.91,0.38,'c',0.38,1],[0.74,-0.38,'c',0.4,1],[0.13,-0.67,'r',0.4,1],[-0.61,-0.76,'c',0.42,1],[-0.25,-0.1,'r',0.36,0.93],[0.45,-0.45,'c',0.36,0.93]].forEach(([a,b,ch,sz,dm])=>{const r=Math.hypot(a,b);defs.push([Math.min(r,1.05)*1.1,Math.atan2(-b,a),ch,sz,dm])});
+const roses=[],stems=[],leaves=[],TUB=48;
+defs.forEach(([th,az,ch,sz0,dm],n)=>{
+ const dir=new THREE.Vector3(Math.sin(th)*Math.cos(az),Math.cos(th),Math.sin(th)*Math.sin(az)),p=dir.clone().multiplyScalar(DR*dm),d=R(),sz=sz0*(0.96+R()*0.08);
+ const gr=new THREE.Group(),m=new THREE.Mesh(geos[ch][n%2],roseMat);m.rotation.y=R()*6.28;
+ const cal=new THREE.Mesh(new THREE.SphereGeometry(0.1,10,8),calMat);cal.position.y=-0.03;cal.scale.set(1,0.8,1);gr.add(m,cal);
+ m.castShadow=m.receiveShadow=true;gr.position.copy(p);gr.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);sc.add(gr);roses.push({gr,m,d,sz});
+ const S=p.clone().addScaledVector(dir,-0.05),ba=az+n*0.9,Bp=new THREE.Vector3(Math.cos(ba)*0.11,BY,Math.sin(ba)*0.11),
+  M=S.clone().lerp(Bp,0.5),E=new THREE.Vector3(Bp.x*2.5,-3.75+R()*0.25,Bp.z*2.5);
+ const cv=new THREE.CatmullRomCurve3([E,Bp,M,S]),tg=new THREE.TubeGeometry(cv,TUB,0.03+R()*0.008,6,false);
+ const sm=new THREE.Mesh(tg,stemMat);sm.frustumCulled=false;sm.castShadow=true;sc.add(sm);stems.push({tg,d});
+ const nl=th>0.8?2:(th>0?1:0);
+ for(let q=0;q<nl;q++){const lf=new THREE.Mesh(leafG,leafMat),u=0.58+q*0.08+R()*0.05,a2=az+(q?0.55:-0.35);
+  lf.position.copy(cv.getPoint(u));lf.rotation.set(0,-a2,0.25+R()*0.2,'YZX');lf.scale.setScalar(0.85+R()*0.4);lf.castShadow=lf.receiveShadow=true;sc.add(lf);leaves.push({lf,d,s:lf.scale.x})}});
+// ribbon + bow
+const tie=new THREE.Group();tie.position.set(0,BY,0);
+[0,-0.07].forEach(y=>{const t=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.045,8,28),white);t.rotation.x=Math.PI/2;t.position.y=y;tie.add(t)});
+function ring(rx,ry,hx,hy){const sh=new THREE.Shape();sh.absellipse(0,0,rx,ry,0,6.283,false);const h=new THREE.Path();h.absellipse(0,0,hx,hy,0,6.283,true);sh.holes.push(h);return new THREE.ShapeGeometry(sh,24)}
+[-1,1].forEach(sd=>{const l=new THREE.Mesh(ring(0.26,0.13,0.18,0.07),white);l.position.set(sd*0.26,0.04,0.25);l.rotation.z=sd*0.45;tie.add(l)});
+{const kn=new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8),white);kn.position.set(0,0.04,0.26);tie.add(kn)}
+function tail(sd){const cv=new THREE.CatmullRomCurve3([[0,0,0],[sd*0.1,-0.3,0.02],[sd*0.22,-0.65,0.05],[sd*0.14,-1.0,0.03]].map(a=>new THREE.Vector3(...a))),P=[],X=[];
+ for(let i=0;i<=20;i++){const u=i/20,p=cv.getPoint(u),w=0.065-0.015*u;P.push(p.x-w,p.y,p.z,p.x+w,p.y,p.z);if(i<20){const a=i*2;X.push(a,a+1,a+2,a+1,a+3,a+2)}}
+ const g=new THREE.BufferGeometry();g.setIndex(X);g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();const m=new THREE.Mesh(g,white);m.position.set(0,0.0,0.27);return m}
+tie.add(tail(-1),tail(1));sc.add(tie);
+const fl=new THREE.Mesh(new THREE.CircleGeometry(7,48),new THREE.ShadowMaterial({opacity:0.45}));fl.rotation.x=-Math.PI/2;fl.position.y=-3.78;fl.receiveShadow=true;sc.add(fl);
+const dp=new Float32Array(240*3);for(let i=0;i<dp.length;i+=3){dp[i]=(R()-.5)*10;dp[i+1]=R()*7-3.5;dp[i+2]=(R()-.5)*8}
+const dust=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.BufferAttribute(dp,3)),new THREE.PointsMaterial({size:0.03,color:0xffe9d6,transparent:true,opacity:0.5,depthWrite:false}));sc.add(dust);
+// controls & timeline
+const ctl=new THREE.OrbitControls(cam,ren.domElement);ctl.enableDamping=true;ctl.minDistance=0.4;ctl.maxDistance=14;ctl.autoRotateSpeed=1.0;
+let touched=false;ctl.addEventListener('start',()=>{touched=true;ctl.autoRotate=false});
+const HP=new THREE.Vector3(0,0.3,9.5),HT=new THREE.Vector3(0,-1.1,0),EP=new THREE.Vector3(0,3.15,2.9),ET=new THREE.Vector3(0,0.3,0);
+cam.position.copy(HP);ctl.target.copy(HT);
+function resize(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+let t0=performance.now();
+document.getElementById('rp').onclick=()=>{t0=performance.now();touched=false;ctl.autoRotate=false;cam.position.copy(HP);ctl.target.copy(HT)};
+function loop(){requestAnimationFrame(loop);const t=(performance.now()-t0)/1000;
+ stems.forEach(s=>{const g=ease(cl((t-0.3-s.d*1.2)/2.6));s.tg.setDrawRange(0,Math.floor(g*TUB)*36)});
+ roses.forEach(r=>{r.gr.scale.setScalar(r.sz*(0.001+ease(cl((t-2.9-r.d*1.2)/1.4))));r.m.morphTargetInfluences[0]=ease(cl((t-5.5-r.d*2.4)/4.5))});
+ leaves.forEach(l=>l.lf.scale.setScalar(l.s*(0.001+ease(cl((t-3.6-l.d)/2.4)))));
+ tie.scale.setScalar(0.001+ease(cl((t-3.3)/1.5)));
+ if(!touched){if(t<10){}else if(t<18){const k=ease((t-10)/8);cam.position.lerpVectors(HP,EP,k);ctl.target.lerpVectors(HT,ET,k)}}
+ dust.rotation.y=t*0.02;ctl.update();ren.render(sc,cam)}
+loop();
+</script>
+</body>
+</html>
